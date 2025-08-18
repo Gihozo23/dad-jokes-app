@@ -2,19 +2,19 @@ import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card'
-import { Button } from '@/components/ui/button'
-import { Textarea } from '@/components/ui/textarea'
-import { Label } from '@/components/ui/label'
+import { Card, CardHeader, CardTitle, CardContent } from '../components/ui/card'
+import { Button } from '../components/ui/button'
+import { Textarea } from '../components/ui/textarea'
+import { Label } from '../components/ui/label'
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '@/components/ui/select'
-import { useTranslation } from '@/hooks/useTranslation'
-import type { Language } from '@/hooks/useLanguage'
+} from '../components/ui/select'
+import { useTranslation } from '../hooks/useTranslation'
+import type { Language } from '../hooks/useLanguage'
 
 interface CreateJokeFormProps {
   language: Language
