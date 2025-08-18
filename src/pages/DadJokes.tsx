@@ -1,19 +1,19 @@
-import { useState } from 'react'
-import { Button } from '@/components/ui/button'
-import { Alert, AlertDescription } from '@/components/ui/alert'
+import { useState, useEffect } from 'react'
+import { Button } from '../components/ui/button'
+import { Alert, AlertDescription } from '../components/ui/alert'
 import { Loader2, RefreshCw, Edit, Trash2 } from 'lucide-react'
-import Header from '@/components/Header'
-import JokeCard from '@/components/JokeCard'
-import LoginForm from '@/components/LoginForm'
-import CreateJokeForm from '@/components/CreateJokeForm'
-import { useLanguage } from '@/hooks/useLanguage'
-import type { Language } from '@/hooks/useLanguage'
-import { useTranslation } from '@/hooks/useTranslation'
-import { useJokes } from '@/hooks/useJokes'
-import { useAuth } from '@/hooks/useAuth'
-import { useToast } from '@/hooks/use-toast'
+import Header from '../components/Header'
+import JokeCard from '../components/JokeCard'
+import LoginForm from '../components/LoginForm'
+import CreateJokeForm from '../components/CreateJokeForm'
+import { useLanguage } from '../hooks/useLanguage'
+import type { Language } from '../hooks/useLanguage'
+import { useTranslation } from '../hooks/useTranslation'
+import { useJokes } from '../hooks/useJokes'
+import { useAuth } from '../hooks/useAuth'
+import { toast } from 'react-hot-toast'
 
-type View = 'jokes' | 'login' | 'create' | 'myJokes'
+type View = 'jokes' | 'login' | 'create' | 'myJokes' | 'home'
 
 interface UserJoke {
   id: string
@@ -33,24 +33,34 @@ const DadJokes = () => {
     signup,
     logout,
     isAuthenticated,
-  } = useAuth()
-  const { toast } = useToast()
+  } = useAuth(language)
 
-  const [currentView, setCurrentView] = useState<View>('jokes')
+  const [currentView, setCurrentView] = useState<View>(() => {
+    // If user is authenticated, restore last view from localStorage or default to 'home'
+    if (localStorage.getItem('user')) {
+      const lastView = localStorage.getItem('currentView') as View | null
+      return lastView &&
+        ['home', 'myJokes', 'create', 'jokes'].includes(lastView)
+        ? lastView
+        : 'home'
+    }
+    return 'jokes'
+  })
   const [userJokes, setUserJokes] = useState<UserJoke[]>([])
   const [editingJoke, setEditingJoke] = useState<UserJoke | null>(null)
 
+  // Persist currentView in localStorage whenever it changes
+  useEffect(() => {
+    localStorage.setItem('currentView', currentView)
+  }, [currentView])
+
   const handleLoadMore = () => {
     if (!isAuthenticated) {
-      toast({
-        title: t('loginRequired'),
-        description: t('loginRequired'),
-        variant: 'destructive',
-      })
+      toast.error(t('loginRequired'))
       setCurrentView('login')
       return
     }
-    fetchJokes(5)
+    setCurrentView('home')
   }
 
   const handleCreateJoke = (jokeText: string, jokeLanguage: Language) => {
@@ -62,7 +72,7 @@ const DadJokes = () => {
     }
     setUserJokes(prev => [newJoke, ...prev])
     setCurrentView('jokes')
-    toast({ title: t('jokeCreated') })
+    toast.success(t('jokeCreated'))
   }
 
   const handleEditJoke = (
@@ -79,13 +89,16 @@ const DadJokes = () => {
     )
     setEditingJoke(null)
     setCurrentView('myJokes')
-    toast({ title: t('jokeUpdated') })
+    toast.success(t('jokeUpdated'))
   }
 
   const handleDeleteJoke = (id: string) => {
     setUserJokes(prev => prev.filter(joke => joke.id !== id))
-    toast({ title: t('jokeDeleted') })
+    toast.success(t('jokeDeleted'))
   }
+
+  // Helper to get limited jokes for unauthenticated users
+  const limitedJokes = jokes.slice(0, 6)
 
   const renderMainContent = () => {
     switch (currentView) {
@@ -95,10 +108,12 @@ const DadJokes = () => {
             <LoginForm
               language={language}
               onLogin={login}
-              onSignup={(email, password, firstName, lastName) =>
-                signup(email, password, firstName, lastName)
-              }
+              onSignup={async (email, password, fullName) => {
+                await signup(email, password, fullName, language)
+              }}
               loading={authLoading}
+              onSignupSuccess={() => setCurrentView('login')}
+              onLoginSuccess={() => setCurrentView('jokes')}
             />
           </div>
         )
@@ -142,10 +157,10 @@ const DadJokes = () => {
                 <div key={joke.id} className="relative">
                   <JokeCard
                     joke={{
-                      id: parseInt(joke.id),
-                      joke: joke.joke,
-                      safe: true,
-                      lang: language,
+                      id: joke.id,
+                      content: joke.joke,
+                      language: joke.language,
+                      createdAt: joke.createdAt.toISOString(),
                     }}
                     language={language}
                   />
@@ -173,18 +188,15 @@ const DadJokes = () => {
           </div>
         )
 
-      default:
+      case 'home':
         return (
           <div className="space-y-8">
-            {/* Hero Section */}
             <div className="text-center py-12 bg-primary text-primary-foreground rounded-lg">
               <h1 className="text-4xl md:text-6xl font-bold mb-4">
                 {t('title')}
               </h1>
               <p className="text-xl md:text-2xl opacity-90">{t('subtitle')}</p>
             </div>
-
-            {/* Error Display */}
             {error && (
               <Alert variant="destructive">
                 <AlertDescription>{error}</AlertDescription>
@@ -199,15 +211,49 @@ const DadJokes = () => {
                 </Button>
               </Alert>
             )}
-
-            {/* Jokes Grid */}
             <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
               {jokes.map(joke => (
-                <JokeCard key={joke.id} joke={joke} language={language} />
+                <JokeCard
+                  key={joke.id}
+                  joke={{ ...joke }}
+                  language={language}
+                />
               ))}
             </div>
-
-            {/* Load More Button */}
+          </div>
+        )
+      default:
+        return (
+          <div className="space-y-8">
+            <div className="text-center py-12 bg-primary text-primary-foreground rounded-lg">
+              <h1 className="text-4xl md:text-6xl font-bold mb-4">
+                {t('title')}
+              </h1>
+              <p className="text-xl md:text-2xl opacity-90">{t('subtitle')}</p>
+            </div>
+            {error && (
+              <Alert variant="destructive">
+                <AlertDescription>{error}</AlertDescription>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={refetch}
+                  className="mt-2"
+                >
+                  <RefreshCw size={16} className="mr-1" />
+                  {t('loading')}
+                </Button>
+              </Alert>
+            )}
+            <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+              {limitedJokes.map(joke => (
+                <JokeCard
+                  key={joke.id}
+                  joke={{ ...joke }}
+                  language={language}
+                />
+              ))}
+            </div>
             <div className="text-center">
               <Button
                 onClick={handleLoadMore}
@@ -236,7 +282,7 @@ const DadJokes = () => {
         language={language}
         onLanguageChange={setLanguage}
         isAuthenticated={isAuthenticated}
-        userFirstName={user?.firstName}
+        userFirstName={user?.fullName?.split(' ')[0] || user?.initials}
         onLogout={() => {
           logout()
           setCurrentView('jokes')
