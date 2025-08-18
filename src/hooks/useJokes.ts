@@ -1,73 +1,66 @@
 import { useState, useEffect } from 'react'
+import api from '../lib/api'
 import type { Language } from './useLanguage'
 
 export interface Joke {
-  id: number
-  joke: string
-  safe: boolean
-  lang: string
+  id: string
+  content: string
+  language: string
+  createdAt: string
+  // ...other fields as needed
 }
 
-interface JokeAPIResponse {
-  error: boolean
-  jokes?: Joke[]
-  joke?: string
-  id?: number
-  safe?: boolean
-  lang?: string
-}
-
-const API_BASE = 'https://v2.jokeapi.dev/joke'
-
-export const useJokes = (language: Language) => {
+export const useJokes = (
+  language: Language,
+  limit: number = 10,
+  page: number = 1,
+) => {
   const [jokes, setJokes] = useState<Joke[]>([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const languageCode =
-    language === 'en' ? 'en' : language === 'es' ? 'es' : 'fr'
-
-  const fetchJokes = async (amount: number = 10) => {
+  const fetchJokes = async () => {
     setLoading(true)
     setError(null)
-
     try {
-      const url = `${API_BASE}/Any?lang=${languageCode}&amount=${amount}&type=single&blacklistFlags=nsfw,religious,political,racist,sexist,explicit`
-      const response = await fetch(url)
-      const data: JokeAPIResponse = await response.json()
+      const response = await api.get('/jokes', {
+        params: {
+          language,
+          limit,
+          page,
+        },
+      })
 
-      if (data.error) {
-        throw new Error('Failed to fetch jokes')
+      // Type assertion to fix 'unknown' type error
+      const data = response?.data as {
+        jokes: Joke[]
+        total: number
+        page: number
+        limit: number
+        hasMore: boolean
       }
 
-      const jokesData = data.jokes || [data]
-      const filteredJokes = jokesData
-        .filter((joke: any) => joke.type === 'single' && joke.joke)
-        .map((joke: any) => ({
-          id: joke.id || Date.now(),
-          joke: joke.joke,
-          safe: joke.safe || true,
-          lang: joke.lang || languageCode,
-        }))
-
-      setJokes(prev => [...prev, ...filteredJokes])
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unknown error')
+      const sortedJokes = data.jokes.sort(
+        (a: Joke, b: Joke) =>
+          new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+      )
+      setJokes(sortedJokes)
+    } catch (err: any) {
+      setError(err?.message || 'Unknown error')
     } finally {
       setLoading(false)
     }
   }
 
   useEffect(() => {
-    setJokes([])
-    fetchJokes(10)
-  }, [language])
+    fetchJokes()
+  }, [language, limit, page])
 
   return {
     jokes,
     loading,
     error,
     fetchJokes,
-    refetch: () => fetchJokes(10),
+    refetch: fetchJokes,
   }
 }
