@@ -25,7 +25,16 @@ interface UserJoke {
 const DadJokes = () => {
   const { language, setLanguage } = useLanguage()
   const { t } = useTranslation(language)
-  const { jokes, loading, error, fetchJokes, refetch } = useJokes(language)
+  const {
+    jokes,
+    loading,
+    error,
+    refetch,
+    createJoke,
+    fetchMyJokes,
+    updateJoke,
+    deleteJoke,
+  } = useJokes(language)
   const {
     user,
     loading: authLoading,
@@ -47,6 +56,24 @@ const DadJokes = () => {
     return 'jokes'
   })
   const [userJokes, setUserJokes] = useState<UserJoke[]>([])
+  // Fetch user's jokes when switching to myJokes view
+  useEffect(() => {
+    const fetchUserJokes = async () => {
+      if (currentView === 'myJokes') {
+        const jokes = await fetchMyJokes()
+        // Convert backend joke format to UserJoke format if needed
+        setUserJokes(
+          jokes.map(joke => ({
+            id: joke.id,
+            joke: joke.content,
+            language: joke.language as Language,
+            createdAt: new Date(joke.createdAt),
+          })),
+        )
+      }
+    }
+    fetchUserJokes()
+  }, [currentView, user, refetch])
   const [editingJoke, setEditingJoke] = useState<UserJoke | null>(null)
 
   // Persist currentView in localStorage whenever it changes
@@ -63,38 +90,40 @@ const DadJokes = () => {
     setCurrentView('home')
   }
 
-  const handleCreateJoke = (jokeText: string, jokeLanguage: Language) => {
-    const newJoke: UserJoke = {
-      id: Date.now().toString(),
-      joke: jokeText,
-      language: jokeLanguage,
-      createdAt: new Date(),
+  const handleCreateJoke = async (jokeText: string, jokeLanguage: Language) => {
+    try {
+      await createJoke(jokeText, jokeLanguage)
+      setCurrentView('jokes')
+      toast.success(t('jokeCreated'))
+    } catch (error) {
+      toast.error(t('error'))
     }
-    setUserJokes(prev => [newJoke, ...prev])
-    setCurrentView('jokes')
-    toast.success(t('jokeCreated'))
   }
 
-  const handleEditJoke = (
+  const handleEditJoke = async (
     id: string,
     jokeText: string,
     jokeLanguage: Language,
   ) => {
-    setUserJokes(prev =>
-      prev.map(joke =>
-        joke.id === id
-          ? { ...joke, joke: jokeText, language: jokeLanguage }
-          : joke,
-      ),
-    )
-    setEditingJoke(null)
-    setCurrentView('myJokes')
-    toast.success(t('jokeUpdated'))
+    try {
+      await updateJoke(id, jokeText, jokeLanguage)
+
+      setEditingJoke(null)
+      setCurrentView('myJokes')
+      toast.success(t('jokeUpdated'))
+    } catch {
+      toast.error(t('error'))
+    }
   }
 
-  const handleDeleteJoke = (id: string) => {
-    setUserJokes(prev => prev.filter(joke => joke.id !== id))
-    toast.success(t('jokeDeleted'))
+  const handleDeleteJoke = async (id: string) => {
+    try {
+      await deleteJoke(id)
+      setUserJokes(prev => prev.filter(joke => joke.id !== id))
+      toast.success(t('jokeDeleted'))
+    } catch {
+      toast.error(t('error'))
+    }
   }
 
   // Helper to get limited jokes for unauthenticated users
@@ -112,6 +141,9 @@ const DadJokes = () => {
                 await signup(email, password, fullName, language)
               }}
               loading={authLoading}
+              error={
+                authLoading ? null : typeof error === 'string' ? error : null
+              }
               onSignupSuccess={() => setCurrentView('login')}
               onLoginSuccess={() => setCurrentView('jokes')}
             />
@@ -124,6 +156,7 @@ const DadJokes = () => {
             language={language}
             onSubmit={handleCreateJoke}
             onCancel={() => setCurrentView('jokes')}
+            error={typeof error === 'string' ? error : null}
           />
         )
 
@@ -148,6 +181,7 @@ const DadJokes = () => {
                   initialValue={editingJoke.joke}
                   initialLanguage={editingJoke.language}
                   isEditing
+                  error={typeof error === 'string' ? error : null}
                 />
               </div>
             )}
