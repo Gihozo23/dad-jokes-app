@@ -37,6 +37,8 @@ const translations = {
     language: 'Language',
     loginFailed: 'Login failed, please try again.',
     signupFailed: 'Signup failed, please try again.',
+    inappropriateContent: 'Content contains inappropriate material',
+    deletedJoke: 'The joke has been successfully deleted!',
   },
   es: {
     title: 'Chistes de Papá',
@@ -74,6 +76,8 @@ const translations = {
     language: 'Idioma',
     loginFailed: 'Error de inicio de sesión, por favor intenta de nuevo.',
     signupFailed: 'Error al registrarse, por favor intenta de nuevo.',
+    inappropriateContent: 'El contenido contiene material inapropiado',
+    deletedJoke: '¡El chiste ha sido eliminado exitosamente!',
   },
   fr: {
     title: 'Blagues de Papa',
@@ -111,6 +115,8 @@ const translations = {
     language: 'Langue',
     loginFailed: 'Échec de la connexion, veuillez réessayer.',
     signupFailed: "Échec de l'inscription, veuillez réessayer.",
+    inappropriateContent: 'Le contenu contient du matériel inapproprié',
+    deletedJoke: 'La blague a été supprimée avec succès !',
   },
 }
 
