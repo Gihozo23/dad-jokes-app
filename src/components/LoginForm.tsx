@@ -20,6 +20,7 @@ interface LoginFormProps {
     language: string,
   ) => Promise<void>
   loading: boolean
+  error?: string | null
   onSignupSuccess?: () => void
   onLoginSuccess?: () => void
 }

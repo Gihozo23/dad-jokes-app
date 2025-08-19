@@ -23,6 +23,7 @@ interface CreateJokeFormProps {
   initialValue?: string
   initialLanguage?: Language
   isEditing?: boolean
+  error?: string | null
 }
 
 const CreateJokeForm = ({
@@ -32,6 +33,7 @@ const CreateJokeForm = ({
   initialValue = '',
   initialLanguage,
   isEditing = false,
+  error,
 }: CreateJokeFormProps) => {
   const { t } = useTranslation(language)
   const [selectedLanguage, setSelectedLanguage] = useState<Language>(
@@ -39,7 +41,7 @@ const CreateJokeForm = ({
   )
 
   const schema = z.object({
-    joke: z.string().min(10, t('jokeRequired')),
+    content: z.string().min(10, t('jokeRequired')),
   })
 
   const {
@@ -48,11 +50,11 @@ const CreateJokeForm = ({
     formState: { errors },
   } = useForm({
     resolver: zodResolver(schema),
-    defaultValues: { joke: initialValue },
+    defaultValues: { content: initialValue },
   })
 
   const handleFormSubmit = (data: any) => {
-    onSubmit(data.joke, selectedLanguage)
+    onSubmit(data.content, selectedLanguage)
   }
 
   return (
@@ -81,19 +83,24 @@ const CreateJokeForm = ({
             </Select>
           </div>
           <div>
-            <Label htmlFor="joke">{t('jokeText')}</Label>
+            <Label htmlFor="content">{t('jokeText')}</Label>
             <Textarea
-              id="joke"
-              {...register('joke')}
+              id="content"
+              {...register('content')}
               className="mt-1 min-h-[120px]"
               placeholder={t('jokeText')}
             />
-            {errors.joke && (
+            {errors.content && (
               <p className="text-destructive text-sm mt-1">
-                {String(errors.joke.message)}
+                {String(errors.content.message)}
               </p>
             )}
           </div>
+          {error && (
+            <p className="text-red-500 text-sm mt-2">
+              {typeof error === 'string' ? error : JSON.stringify(error)}
+            </p>
+          )}
           <div className="flex gap-2 justify-end">
             <Button type="button" variant="outline" onClick={onCancel}>
               {t('cancel')}
